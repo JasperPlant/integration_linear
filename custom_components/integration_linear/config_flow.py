@@ -56,10 +56,10 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
     @staticmethod
     def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
+        config_entry: config_entries.ConfigEntry,  # noqa: ARG004
     ) -> config_entries.OptionsFlow:
         """Return the options flow handler."""
-        return LinearOptionsFlowHandler(config_entry)
+        return LinearOptionsFlowHandler()
 
 
     @property
@@ -501,9 +501,13 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 class LinearOptionsFlowHandler(config_entries.OptionsFlow):
     """Options flow handler for Linear Integration."""
 
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        self.config_entry = config_entry
+    def __init__(self) -> None:
+        """
+        Initialize options flow.
+
+        Home Assistant provides self.config_entry after initialisation.
+        Assigning it explicitly is deprecated and fails from 2025.12.
+        """
         self._teams: list[dict[str, str]] = []
         self._api_token: str = ""
         self._selected_teams: list[str] = []

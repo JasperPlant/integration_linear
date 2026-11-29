@@ -219,7 +219,32 @@ class LinearTodoListEntity(
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()
 
-    async def async_update_todo_item(  # noqa: PLR0912, PLR0915
+    def _state_for_status(
+        self,
+        status: TodoItemStatus,
+        todo_states: list[str],
+        completed_state: str | None,
+    ) -> tuple[str, str]:
+        """
+        Return the Linear state ID for a todo status, and a label for logging.
+
+        COMPLETED maps to the completed state, NEEDS_ACTION to the first todo
+        state. Raises ValueError if that state is not configured.
+        """
+        if status == TodoItemStatus.COMPLETED:
+            state_id, label, kind = completed_state, "completed", "completed state"
+        else:
+            state_id = todo_states[0] if todo_states else None
+            label, kind = "todo", "todo states"
+        if not state_id:
+            error_msg = (
+                f"No {kind} configured for team {self._team_name} ({self._team_id})"
+            )
+            LOGGER.error(error_msg)
+            raise ValueError(error_msg)
+        return state_id, label
+
+    async def async_update_todo_item(
         self, item: TodoItem, update_fields: dict[str, Any] | None = None
     ) -> None:
         """Update an item in the todo list."""
@@ -276,121 +301,36 @@ class LinearTodoListEntity(
 
         # Check if we need to update any fields (description, due, or status)
         fields_updated = description_updated or due_updated
-        # If both description/due and status need updating, do it in one call
-        if fields_updated and status_changed:
-            if new_status == TodoItemStatus.COMPLETED:
-                if not completed_state:
-                    error_msg = (
-                        f"No completed state configured for team {self._team_name} "
-                        f"({self._team_id})"
-                    )
-                    LOGGER.error(error_msg)
-                    raise ValueError(error_msg)
-                try:
-                    await client.async_update_issue(
-                        issue_id=issue_id,
-                        state_id=completed_state,
-                        description=item.description if description_updated else None,
-                        due_date=(
-                            self._format_due_date(item.due) if due_updated else None
-                        ),
-                    )
-                    LOGGER.debug(
-                        "Successfully moved issue %s to completed state "
-                        "with field updates",
-                        issue_id,
-                    )
-                except Exception as e:
-                    LOGGER.error(
-                        "Failed to update issue %s to completed state: %s", issue_id, e
-                    )
-                    raise
-            elif new_status == TodoItemStatus.NEEDS_ACTION:
-                if not todo_states:
-                    error_msg = (
-                        f"No todo states configured for team {self._team_name} "
-                        f"({self._team_id})"
-                    )
-                    LOGGER.error(error_msg)
-                    raise ValueError(error_msg)
-                state_id = todo_states[0]
-                try:
-                    await client.async_update_issue(
-                        issue_id=issue_id,
-                        state_id=state_id,
-                        description=item.description if description_updated else None,
-                        due_date=(
-                            self._format_due_date(item.due) if due_updated else None
-                        ),
-                    )
-                    LOGGER.debug(
-                        "Successfully moved issue %s to todo state with field updates",
-                        issue_id,
-                    )
-                except Exception as e:
-                    LOGGER.error(
-                        "Failed to update issue %s to todo state: %s", issue_id, e
-                    )
-                    raise
-        else:
-            # Update description/due and status separately
-            if fields_updated:
+        if fields_updated or status_changed:
+            # Description, due date and status are updated in one call
+            state_id, state_label = (
+                self._state_for_status(new_status, todo_states, completed_state)
+                if status_changed
+                else (None, None)
+            )
+            try:
                 await client.async_update_issue(
                     issue_id=issue_id,
-                    state_id=None,
+                    state_id=state_id,
                     description=item.description if description_updated else None,
                     due_date=(self._format_due_date(item.due) if due_updated else None),
                 )
-
-            if status_changed:
-                if new_status == TodoItemStatus.COMPLETED:
-                    # Move issue to completed_state
-                    if not completed_state:
-                        error_msg = (
-                            f"No completed state configured for team {self._team_name} "
-                            f"({self._team_id})"
-                        )
-                        LOGGER.error(error_msg)
-                        raise ValueError(error_msg)
-                    try:
-                        await client.async_update_issue(
-                            issue_id=issue_id,
-                            state_id=completed_state,
-                        )
-                        LOGGER.debug(
-                            "Successfully moved issue %s to completed state",
-                            issue_id,
-                        )
-                    except Exception as e:
-                        LOGGER.error(
-                            "Failed to update issue %s to completed state: %s",
-                            issue_id,
-                            e,
-                        )
-                        raise
-                elif new_status == TodoItemStatus.NEEDS_ACTION:
-                    # Move issue back to first todo_state
-                    if not todo_states:
-                        error_msg = (
-                            f"No todo states configured for team {self._team_name} "
-                            f"({self._team_id})"
-                        )
-                        LOGGER.error(error_msg)
-                        raise ValueError(error_msg)
-                    state_id = todo_states[0]
-                    try:
-                        await client.async_update_issue(
-                            issue_id=issue_id,
-                            state_id=state_id,
-                        )
-                        LOGGER.debug(
-                            "Successfully moved issue %s to todo state", issue_id
-                        )
-                    except Exception as e:
-                        LOGGER.error(
-                            "Failed to update issue %s to todo state: %s", issue_id, e
-                        )
-                        raise
+            except Exception as e:
+                if state_label:
+                    LOGGER.error(
+                        "Failed to update issue %s to %s state: %s",
+                        issue_id,
+                        state_label,
+                        e,
+                    )
+                raise
+            if state_label:
+                LOGGER.debug(
+                    "Successfully moved issue %s to %s state%s",
+                    issue_id,
+                    state_label,
+                    " with field updates" if fields_updated else "",
+                )
 
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()

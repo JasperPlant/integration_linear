@@ -11,14 +11,14 @@
       },
       "api_key": {
         "title": "Linear API Key",
-        "description": "Enter your personal Linear API key. You can create one under Settings → Account → Security & access in Linear: https://linear.app/settings/account/security",
+        "description": "Enter your personal Linear API key. You can create one under Settings → Account → Security & access in Linear: {security_url}",
         "data": {
           "api_token": "API Token"
         }
       },
       "reauth_confirm": {
         "title": "Re-authenticate Linear",
-        "description": "The stored Linear API key no longer works. It may have been revoked or deleted. Create a new personal API key under Settings → Account → Security & access in Linear (https://linear.app/settings/account/security) and enter it below.",
+        "description": "The stored Linear API key no longer works. It may have been revoked or deleted. Create a new personal API key under Settings → Account → Security & access in Linear ({security_url}) and enter it below.",
         "data": {
           "api_token": "API Token"
         }

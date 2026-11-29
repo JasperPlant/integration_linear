@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 LINEAR_CLIENT_ID = "c7e22e8ffc50ea46f48e3cfb8fe40175"
 LINEAR_AUTHORIZE_URL = "https://linear.app/oauth/authorize"
 LINEAR_TOKEN_URL = "https://api.linear.app/oauth/token"  # noqa: S105
+LINEAR_SECURITY_URL = "https://linear.app/settings/account/security"
 
 OAUTH_SCOPES = ["write"]
 
@@ -137,6 +138,7 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="api_key",
+            description_placeholders={"security_url": LINEAR_SECURITY_URL},
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_API_TOKEN): selector.TextSelector(
@@ -199,6 +201,7 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
+            description_placeholders={"security_url": LINEAR_SECURITY_URL},
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_API_TOKEN): selector.TextSelector(

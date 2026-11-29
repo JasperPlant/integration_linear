@@ -233,8 +233,8 @@ class LinearTodoListEntity(
         # Check if description needs to be updated before modifying update_fields
         # If update_fields is None, it means all fields are being updated
         # If "description" is in update_fields, it's explicitly being updated
-        description_updated = (
-            update_fields is None or "description" in (update_fields or {})
+        description_updated = update_fields is None or "description" in (
+            update_fields or {}
         )
         # Check if due date needs to be updated
         due_updated = update_fields is None or "due" in (update_fields or {})
@@ -324,8 +324,7 @@ class LinearTodoListEntity(
                         ),
                     )
                     LOGGER.debug(
-                        "Successfully moved issue %s to todo state "
-                        "with field updates",
+                        "Successfully moved issue %s to todo state with field updates",
                         issue_id,
                     )
                 except Exception as e:
@@ -340,9 +339,7 @@ class LinearTodoListEntity(
                     issue_id=issue_id,
                     state_id=None,
                     description=item.description if description_updated else None,
-                    due_date=(
-                        self._format_due_date(item.due) if due_updated else None
-                    ),
+                    due_date=(self._format_due_date(item.due) if due_updated else None),
                 )
 
             if status_changed:

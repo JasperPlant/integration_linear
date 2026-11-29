@@ -34,9 +34,7 @@ class BlueprintDataUpdateCoordinator(DataUpdateCoordinator):
             result: dict[str, dict[str, list[dict[str, Any]]]] = {}
 
             # Calculate cutoff date for completed issues (7 days ago)
-            cutoff_date = datetime.now(UTC) - timedelta(
-                days=COMPLETED_LOOKBACK_DAYS
-            )
+            cutoff_date = datetime.now(UTC) - timedelta(days=COMPLETED_LOOKBACK_DAYS)
             updated_since = cutoff_date.isoformat()
 
             for team_id in teams:

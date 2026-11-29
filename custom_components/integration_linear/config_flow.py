@@ -31,6 +31,7 @@ LINEAR_TOKEN_URL = "https://api.linear.app/oauth/token"  # noqa: S105
 
 OAUTH_SCOPES = ["write"]
 
+
 class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
     """Config flow for Linear Integration."""
 
@@ -60,7 +61,6 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
         """Return the options flow handler."""
         return LinearOptionsFlowHandler(config_entry)
 
-
     @property
     def extra_authorize_data(self) -> dict[str, Any]:
         """Extra data that needs to be appended to the authorize url."""
@@ -71,7 +71,8 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
         }
 
     async def async_step_pick_implementation(
-        self, user_input: dict | None = None  # noqa: ARG002
+        self,
+        user_input: dict | None = None,  # noqa: ARG002
     ) -> config_entries.ConfigFlowResult:
         """Handle picking implementation - bypass and use PKCE implementation."""
         # Create our built-in OAuth implementation with PKCE

@@ -52,9 +52,16 @@
     },
     "abort": {
       "already_configured": "This entry is already configured.",
-      "oauth_fetch_teams_failed": "Failed to fetch teams after OAuth authentication.",
+      "oauth_fetch_teams_failed": "Failed to fetch teams after OAuth authentication. You can also set up the integration with a personal API key instead.",
       "reauth_successful": "Re-authentication was successful.",
-      "reauth_oauth_not_supported": "Re-authenticating an OAuth entry is not supported yet. Remove this Linear entry and add it again, or set it up with a personal API key."
+      "reauth_oauth_not_supported": "Re-authenticating an OAuth entry is not supported yet. Remove this Linear entry and add it again, or set it up with a personal API key.",
+      "authorize_url_timeout": "Timeout generating the Linear authorization URL.",
+      "no_url_available": "No URL available. For information about this error, [check the help section]({docs_url}).",
+      "oauth_timeout": "Timeout while obtaining the access token from Linear. You can also set up the integration with a personal API key instead.",
+      "oauth_unauthorized": "Linear rejected the OAuth request while obtaining the access token. You can also set up the integration with a personal API key instead.",
+      "oauth_failed": "Error while obtaining the access token from Linear. You can also set up the integration with a personal API key instead.",
+      "oauth_error": "Received invalid token data from Linear. You can also set up the integration with a personal API key instead.",
+      "user_rejected_authorize": "Linear authorization was rejected: {error}. You can also set up the integration with a personal API key instead."
     }
   },
   "options": {

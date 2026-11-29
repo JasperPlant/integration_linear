@@ -3,14 +3,15 @@
     "step": {
       "user": {
         "title": "Linear Integration",
-        "description": "Choose your authentication method",
-        "data": {
-          "auth_method": "Authentication Method"
+        "description": "Choose how to connect to Linear. A personal API key works in every workspace. OAuth uses this integration's built-in Linear OAuth app; if Linear shows \"Could not find OAuth client\", that app is not available in your workspace, so use an API key instead.",
+        "menu_options": {
+          "api_key": "Personal API key (recommended)",
+          "oauth": "OAuth (sign in with Linear)"
         }
       },
       "api_key": {
         "title": "Linear API Key",
-        "description": "Enter your Linear API token. You can create one at https://linear.app/settings/account/security/api-keys/new",
+        "description": "Enter your personal Linear API key. You can create one under Settings → Account → Security & access in Linear: https://linear.app/settings/account/security",
         "data": {
           "api_token": "API Token"
         }

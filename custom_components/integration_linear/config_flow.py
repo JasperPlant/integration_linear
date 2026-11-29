@@ -96,8 +96,19 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
         user_input: dict | None = None,  # noqa: ARG002
     ) -> config_entries.ConfigFlowResult:
         """Handle a flow initialized by the user."""
-        # Always use OAuth with our built-in PKCE implementation
-        # No need to configure credentials - client_id is hardcoded
+        # Let the user choose between a personal API key and OAuth.
+        # The built-in OAuth client is not available in every Linear
+        # workspace, so the API key must remain reachable.
+        return self.async_show_menu(
+            step_id="user",
+            menu_options=["api_key", "oauth"],
+        )
+
+    async def async_step_oauth(
+        self,
+        user_input: dict | None = None,  # noqa: ARG002
+    ) -> config_entries.ConfigFlowResult:
+        """Start OAuth with the built-in PKCE implementation."""
         return await self.async_step_pick_implementation()
 
     async def async_step_api_key(

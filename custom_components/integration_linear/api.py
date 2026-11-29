@@ -202,90 +202,50 @@ class IntegrationBlueprintApiClient:
         team_id: str,
         state_ids: list[str],
         updated_since: str | None = None,
+        cycle_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Get issues for a team filtered by state IDs and optionally by update date."""
-        # Build filter conditionally based on whether updated_since is provided
+        """
+        Get issues for a team filtered by state IDs.
+
+        Args:
+            team_id: The team ID
+            state_ids: Only return issues in one of these workflow states
+            updated_since: Only return issues updated on or after this time
+            cycle_id: Only return issues in this cycle
+
+        """
+        issue_filter: dict[str, Any] = {
+            "team": {"id": {"eq": team_id}},
+            "state": {"id": {"in": state_ids}},
+        }
         if updated_since:
-            query = """
-            query GetIssues(
-                $teamId: ID!,
-                $stateIds: [ID!]!,
-                $updatedSince: DateTimeOrDuration!,
-                $first: Int!,
-                $after: String
-            ) {
-                issues(
-                    filter: {
-                        team: { id: { eq: $teamId } }
-                        state: { id: { in: $stateIds } }
-                        updatedAt: { gte: $updatedSince }
-                    }
-                    first: $first
-                    after: $after
-                ) {
-                    pageInfo {
-                        hasNextPage
-                        endCursor
-                    }
-                    nodes {
+            issue_filter["updatedAt"] = {"gte": updated_since}
+        if cycle_id:
+            issue_filter["cycle"] = {"id": {"eq": cycle_id}}
+
+        query = """
+        query GetIssues($filter: IssueFilter!, $first: Int!, $after: String) {
+            issues(filter: $filter, first: $first, after: $after) {
+                pageInfo {
+                    hasNextPage
+                    endCursor
+                }
+                nodes {
+                    id
+                    title
+                    description
+                    dueDate
+                    state {
                         id
-                        title
-                        description
-                        dueDate
-                        state {
-                            id
-                            name
-                        }
-                        updatedAt
-                        url
+                        name
                     }
+                    updatedAt
+                    url
                 }
             }
-            """
-            variables: dict[str, Any] = {
-                "teamId": team_id,
-                "stateIds": state_ids,
-                "updatedSince": updated_since,
-            }
-        else:
-            query = """
-            query GetIssues(
-                $teamId: ID!,
-                $stateIds: [ID!]!,
-                $first: Int!,
-                $after: String
-            ) {
-                issues(
-                    filter: {
-                        team: { id: { eq: $teamId } }
-                        state: { id: { in: $stateIds } }
-                    }
-                    first: $first
-                    after: $after
-                ) {
-                    pageInfo {
-                        hasNextPage
-                        endCursor
-                    }
-                    nodes {
-                        id
-                        title
-                        description
-                        dueDate
-                        state {
-                            id
-                            name
-                        }
-                        updatedAt
-                        url
-                    }
-                }
-            }
-            """
-            variables: dict[str, Any] = {
-                "teamId": team_id,
-                "stateIds": state_ids,
-            }
+        }
+        """
+        variables: dict[str, Any] = {"filter": issue_filter}
 
         # Linear returns at most `first` issues per request (50 by default),
         # so follow the cursor until all pages have been fetched.
@@ -300,6 +260,35 @@ class IntegrationBlueprintApiClient:
             if not page_info.get("hasNextPage") or not end_cursor:
                 return issues
             variables["after"] = end_cursor
+
+    async def async_get_active_cycle(self, team_id: str) -> dict[str, Any]:
+        """
+        Get whether a team uses cycles, and its active cycle.
+
+        Returns a dict with "cycles_enabled" (bool) and "active_cycle" (the
+        cycle containing the current time, or None if there is none).
+        """
+        query = """
+        query GetActiveCycle($teamId: String!) {
+            team(id: $teamId) {
+                cyclesEnabled
+                activeCycle {
+                    id
+                    number
+                    name
+                    startsAt
+                    endsAt
+                }
+            }
+        }
+        """
+        variables = {"teamId": team_id}
+        result = await self._graphql_query(query, variables)
+        team = result.get("data", {}).get("team") or {}
+        return {
+            "cycles_enabled": bool(team.get("cyclesEnabled")),
+            "active_cycle": team.get("activeCycle"),
+        }
 
     async def async_update_issue(
         self,
@@ -392,6 +381,7 @@ class IntegrationBlueprintApiClient:
         due_date: str | None = None,
         created_by_user: str | None = None,
         created_by_user_avatar_url: str | None = None,
+        cycle_id: str | None = None,
     ) -> dict[str, Any]:
         """
         Create a new issue.
@@ -404,6 +394,7 @@ class IntegrationBlueprintApiClient:
             due_date: Optional due date (ISO 8601 format)
             created_by_user: Name/identifier of the user creating the issue
             created_by_user_avatar_url: URL of the user's avatar
+            cycle_id: Optional cycle to add the issue to
         """
         # Build variable declarations and input fields dynamically
         variable_declarations: list[str] = [
@@ -443,6 +434,11 @@ class IntegrationBlueprintApiClient:
             variable_declarations.append("$dueDate: TimelessDate")
             input_fields.append("dueDate: $dueDate")
             variables["dueDate"] = due_date
+
+        if cycle_id:
+            variable_declarations.append("$cycleId: String")
+            input_fields.append("cycleId: $cycleId")
+            variables["cycleId"] = cycle_id
 
         variable_decls_str = ",\n            ".join(variable_declarations)
         input_fields_str = ",\n                    ".join(input_fields)

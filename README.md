@@ -10,6 +10,7 @@ Integrate your Linear workspace with Home Assistant to manage your project issue
 
 - **Todo List Integration**: View your Linear issues as todo items in Home Assistant's native Todo list interface
 - **Multi-Team Support**: Configure multiple Linear teams, each appearing as a separate todo list entity
+- **Active Cycle List**: For teams that use cycles, an extra todo list shows only the issues in the current cycle
 - **Create Issues**: Add new issues directly from Home Assistant
 - **Update Issues**: Modify issue titles, descriptions, and due dates
 - **Status Management**: Mark issues as completed or move them back to todo status- **Configurable Workflow States**: Map your Linear workflow states to todo/completed/removed statuses
@@ -71,6 +72,8 @@ If you prefer to install manually:
 7. Click **"Submit"** to complete the setup
 
 The integration will automatically create a todo list entity for each configured team (e.g., `todo.linear_engineering`, `todo.linear_design`).
+
+For teams that use cycles, it also creates a todo list for the active cycle (e.g., `todo.linear_engineering_active_cycle`). This list uses the same todo and completed states as the team list, and shows the completed issues of the whole cycle. Items you add to this list are added to the active cycle. When there is no active cycle, the list is empty.
 
 ## Usage
 

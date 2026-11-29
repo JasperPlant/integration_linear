@@ -22,6 +22,7 @@ from .api import (
 from .const import CONF_API_TOKEN, CONF_TEAM_STATES, CONF_TEAMS, DOMAIN, LOGGER
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from logging import Logger
 
 # Hardcoded client_id for PKCE (no secret needed)
@@ -136,6 +137,68 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="api_key",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_API_TOKEN): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD,
+                        ),
+                    ),
+                },
+            ),
+            errors=_errors,
+        )
+
+    async def async_step_reauth(
+        self,
+        entry_data: Mapping[str, Any],
+    ) -> config_entries.ConfigFlowResult:
+        """Handle re-authentication when the stored credentials stop working."""
+        if CONF_API_TOKEN not in entry_data:
+            # Re-running OAuth for an existing entry is not implemented yet.
+            return self.async_abort(reason="reauth_oauth_not_supported")
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self,
+        user_input: dict | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Ask for a new personal API key and update the existing entry."""
+        _errors: dict[str, str] = {}
+        reauth_entry = self._get_reauth_entry()
+
+        if user_input is not None:
+            api_token = user_input[CONF_API_TOKEN]
+            client = IntegrationBlueprintApiClient(
+                api_token=api_token,
+                session=async_create_clientsession(self.hass),
+            )
+            try:
+                teams = await client.async_get_teams()
+            except IntegrationBlueprintApiClientAuthenticationError as exception:
+                LOGGER.warning(exception)
+                _errors["base"] = "auth"
+            except IntegrationBlueprintApiClientCommunicationError as exception:
+                LOGGER.error(exception)
+                _errors["base"] = "connection"
+            except IntegrationBlueprintApiClientError as exception:
+                LOGGER.exception(exception)
+                _errors["base"] = "unknown"
+            else:
+                # Make sure the new key can still see the configured teams,
+                # e.g. it was not created in a different workspace.
+                accessible_teams = {team["id"] for team in teams}
+                configured_teams = set(reauth_entry.data.get(CONF_TEAMS, []))
+                if not configured_teams <= accessible_teams:
+                    _errors["base"] = "reauth_missing_teams"
+                else:
+                    return self.async_update_reload_and_abort(
+                        reauth_entry,
+                        data_updates={CONF_API_TOKEN: api_token},
+                    )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_API_TOKEN): selector.TextSelector(

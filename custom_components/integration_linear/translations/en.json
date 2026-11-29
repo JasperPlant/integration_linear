@@ -16,6 +16,13 @@
           "api_token": "API Token"
         }
       },
+      "reauth_confirm": {
+        "title": "Re-authenticate Linear",
+        "description": "The stored Linear API key no longer works. It may have been revoked or deleted. Create a new personal API key under Settings → Account → Security & access in Linear (https://linear.app/settings/account/security) and enter it below.",
+        "data": {
+          "api_token": "API Token"
+        }
+      },
       "teams": {
         "title": "Select Teams",
         "description": "Select which Linear teams you want to create todo list entities for.",
@@ -40,11 +47,14 @@
       "fetch_teams_failed": "Failed to fetch teams from Linear.",
       "no_teams_selected": "Please select at least one team.",
       "fetch_states_failed": "Failed to fetch workflow states from Linear.",
-      "required": "This field is required."
+      "required": "This field is required.",
+      "reauth_missing_teams": "This API key cannot access all teams configured for this entry. Use a key from the same Linear account and workspace."
     },
     "abort": {
       "already_configured": "This entry is already configured.",
-      "oauth_fetch_teams_failed": "Failed to fetch teams after OAuth authentication."
+      "oauth_fetch_teams_failed": "Failed to fetch teams after OAuth authentication.",
+      "reauth_successful": "Re-authentication was successful.",
+      "reauth_oauth_not_supported": "Re-authenticating an OAuth entry is not supported yet. Remove this Linear entry and add it again, or set it up with a personal API key."
     }
   },
   "options": {

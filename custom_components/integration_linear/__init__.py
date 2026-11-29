@@ -200,6 +200,7 @@ async def async_setup_entry(
             api_token=api_token,
             session=async_get_clientsession(hass),
             token_refresh_callback=token_refresh_callback,
+            is_oauth_token=CONF_API_TOKEN not in entry.data,
         ),
         integration=async_get_loaded_integration(hass, entry.domain),
         coordinator=coordinator,

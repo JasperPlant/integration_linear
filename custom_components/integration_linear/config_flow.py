@@ -153,6 +153,7 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
             client = IntegrationBlueprintApiClient(
                 api_token=access_token,
                 session=async_create_clientsession(self.hass),
+                is_oauth_token=True,
             )
             await client.async_validate_token()
             teams = await client.async_get_teams()
@@ -179,6 +180,7 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 client = IntegrationBlueprintApiClient(
                     api_token=self._api_token,
                     session=async_create_clientsession(self.hass),
+                    is_oauth_token=self._oauth_data is not None,
                 )
                 self._teams = await client.async_get_teams()
             except IntegrationBlueprintApiClientError as exception:
@@ -230,6 +232,7 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
         client = IntegrationBlueprintApiClient(
             api_token=self._api_token,
             session=async_create_clientsession(self.hass),
+            is_oauth_token=self._oauth_data is not None,
         )
 
         # Initialize if starting fresh
@@ -458,6 +461,7 @@ class LinearOptionsFlowHandler(config_entries.OptionsFlow):
                 client = IntegrationBlueprintApiClient(
                     api_token=self._api_token,
                     session=async_create_clientsession(self.hass),
+                    is_oauth_token=CONF_API_TOKEN not in entry.data,
                 )
                 self._teams = await client.async_get_teams()
             except IntegrationBlueprintApiClientError as exception:
@@ -514,6 +518,7 @@ class LinearOptionsFlowHandler(config_entries.OptionsFlow):
         client = IntegrationBlueprintApiClient(
             api_token=self._api_token,
             session=async_create_clientsession(self.hass),
+            is_oauth_token=CONF_API_TOKEN not in entry.data,
         )
 
         # Initialize if starting fresh

@@ -11,6 +11,7 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import IntegrationBlueprintApiClientError
@@ -41,15 +42,28 @@ async def async_setup_entry(
         # If we can't fetch teams, use IDs as names
         team_map = {team_id: team_id for team_id in selected_teams}
 
-    async_add_entities(
+    coordinator = entry.runtime_data.coordinator
+    entities: list[LinearTodoListEntity] = [
         LinearTodoListEntity(
-            coordinator=entry.runtime_data.coordinator,
+            coordinator=coordinator,
             team_id=team_id,
             team_name=team_map.get(team_id, team_id),
             entry_id=entry.entry_id,
         )
         for team_id in selected_teams
+    ]
+    # An extra list with the active cycle, for teams that use cycles
+    entities.extend(
+        LinearActiveCycleTodoListEntity(
+            coordinator=coordinator,
+            team_id=team_id,
+            team_name=team_map.get(team_id, team_id),
+            entry_id=entry.entry_id,
+        )
+        for team_id in selected_teams
+        if (coordinator.data or {}).get(team_id, {}).get("cycles_enabled")
     )
+    async_add_entities(entities)
 
 
 class LinearTodoListEntity(
@@ -83,13 +97,20 @@ class LinearTodoListEntity(
         self._attr_unique_id = f"{entry_id}_{team_id}"
         self._attr_name = f"Linear {team_name}"
 
+    def _get_issues(self) -> dict[str, Any]:
+        """Return the coordinator data with the "todo" and "completed" issues."""
+        if not self.coordinator.data:
+            return {}
+        return self.coordinator.data.get(self._team_id, {})
+
+    def _create_issue_extra_args(self) -> dict[str, Any]:
+        """Return extra arguments for creating an issue from this list."""
+        return {}
+
     @property
     def todo_items(self) -> list[TodoItem]:
         """Return the todo items."""
-        if not self.coordinator.data:
-            return []
-
-        team_data = self.coordinator.data.get(self._team_id, {})
+        team_data = self._get_issues()
         todo_issues = team_data.get("todo", [])
         completed_issues = team_data.get("completed", [])
 
@@ -214,6 +235,7 @@ class LinearTodoListEntity(
             due_date=self._format_due_date(item.due),
             created_by_user=created_by_user.name if created_by_user else None,
             created_by_user_avatar_url=avatar_url,
+            **self._create_issue_extra_args(),
         )
 
         # Refresh coordinator to sync UI
@@ -418,3 +440,37 @@ class LinearTodoListEntity(
 
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()
+
+
+class LinearActiveCycleTodoListEntity(LinearTodoListEntity):
+    """
+    Todo list with the issues in a team's active cycle.
+
+    Uses the same todo and completed states as the team list. Completed issues
+    are shown for the whole cycle, not only for the last 7 days. New items are
+    added to the active cycle.
+    """
+
+    def __init__(
+        self,
+        coordinator: BlueprintDataUpdateCoordinator,
+        team_id: str,
+        team_name: str,
+        entry_id: str,
+    ) -> None:
+        """Initialize the active cycle todo list entity."""
+        super().__init__(coordinator, team_id, team_name, entry_id)
+        self._attr_unique_id = f"{entry_id}_{team_id}_active_cycle"
+        self._attr_name = f"Linear {team_name} active cycle"
+
+    def _get_issues(self) -> dict[str, Any]:
+        """Return the active cycle with its "todo" and "completed" issues."""
+        return super()._get_issues().get("active_cycle") or {}
+
+    def _create_issue_extra_args(self) -> dict[str, Any]:
+        """Add new issues to the active cycle."""
+        cycle = self._get_issues().get("cycle")
+        if not cycle:
+            msg = f"Team {self._team_name} has no active cycle"
+            raise HomeAssistantError(msg)
+        return {"cycle_id": cycle["id"]}

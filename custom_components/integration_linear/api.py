@@ -16,6 +16,8 @@ LINEAR_GRAPHQL_ENDPOINT = "https://api.linear.app/graphql"
 HTTP_STATUS_BAD_REQUEST = 400
 HTTP_STATUS_UNAUTHORIZED = 401
 HTTP_STATUS_FORBIDDEN = 403
+# Issues per request when paginating (Linear allows 1-250, default 50)
+ISSUES_PAGE_SIZE = 100
 
 
 class IntegrationBlueprintApiClientError(Exception):
@@ -187,7 +189,9 @@ class IntegrationBlueprintApiClient:
             query GetIssues(
                 $teamId: ID!,
                 $stateIds: [ID!]!,
-                $updatedSince: DateTimeOrDuration!
+                $updatedSince: DateTimeOrDuration!,
+                $first: Int!,
+                $after: String
             ) {
                 issues(
                     filter: {
@@ -195,7 +199,13 @@ class IntegrationBlueprintApiClient:
                         state: { id: { in: $stateIds } }
                         updatedAt: { gte: $updatedSince }
                     }
+                    first: $first
+                    after: $after
                 ) {
+                    pageInfo {
+                        hasNextPage
+                        endCursor
+                    }
                     nodes {
                         id
                         title
@@ -218,13 +228,24 @@ class IntegrationBlueprintApiClient:
             }
         else:
             query = """
-            query GetIssues($teamId: ID!, $stateIds: [ID!]!) {
+            query GetIssues(
+                $teamId: ID!,
+                $stateIds: [ID!]!,
+                $first: Int!,
+                $after: String
+            ) {
                 issues(
                     filter: {
                         team: { id: { eq: $teamId } }
                         state: { id: { in: $stateIds } }
                     }
+                    first: $first
+                    after: $after
                 ) {
+                    pageInfo {
+                        hasNextPage
+                        endCursor
+                    }
                     nodes {
                         id
                         title
@@ -245,8 +266,19 @@ class IntegrationBlueprintApiClient:
                 "stateIds": state_ids,
             }
 
-        result = await self._graphql_query(query, variables)
-        return result.get("data", {}).get("issues", {}).get("nodes", [])
+        # Linear returns at most `first` issues per request (50 by default),
+        # so follow the cursor until all pages have been fetched.
+        variables["first"] = ISSUES_PAGE_SIZE
+        issues: list[dict[str, Any]] = []
+        while True:
+            result = await self._graphql_query(query, variables)
+            connection = result.get("data", {}).get("issues", {})
+            issues.extend(connection.get("nodes", []))
+            page_info = connection.get("pageInfo", {})
+            end_cursor = page_info.get("endCursor")
+            if not page_info.get("hasNextPage") or not end_cursor:
+                return issues
+            variables["after"] = end_cursor
 
     async def async_update_issue(
         self,

@@ -482,7 +482,11 @@ class BlueprintFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
             step_id="team_states",
             data_schema=vol.Schema(schema_dict),
             errors=errors,
-            description_placeholders={"team_name": current_team_name},
+            description_placeholders={
+                "team_name": current_team_name,
+                "team_number": str(self._current_team_index + 1),
+                "team_count": str(len(self._selected_teams)),
+            },
         )
 
     async def _test_token(self, api_token: str) -> None:
@@ -761,5 +765,9 @@ class LinearOptionsFlowHandler(config_entries.OptionsFlow):
             step_id="options_team_states",
             data_schema=vol.Schema(schema_dict),
             errors=errors,
-            description_placeholders={"team_name": current_team_name},
+            description_placeholders={
+                "team_name": current_team_name,
+                "team_number": str(self._current_team_index + 1),
+                "team_count": str(len(self._selected_teams)),
+            },
         )

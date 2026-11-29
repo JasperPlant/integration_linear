@@ -31,7 +31,7 @@
         }
       },
       "team_states": {
-        "title": "Configure Team States",
+        "title": "Configure states for {team_name} ({team_number} of {team_count})",
         "description": "Configure which states should be considered todo items, and which states to use when completing or removing items for {team_name}.",
         "data": {
           "todo_states": "Todo States",
@@ -81,7 +81,7 @@
         }
       },
       "options_team_states": {
-        "title": "Configure Team States",
+        "title": "Configure states for {team_name} ({team_number} of {team_count})",
         "description": "Configure which states should be considered todo items, and which states to use when completing or removing items for {team_name}.",
         "data": {
           "todo_states": "Todo States",

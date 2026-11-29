@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import socket
-from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 import async_timeout
 
 from .const import LOGGER
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
 
 LINEAR_GRAPHQL_ENDPOINT = "https://api.linear.app/graphql"
 HTTP_STATUS_BAD_REQUEST = 400
@@ -330,7 +332,7 @@ class IntegrationBlueprintApiClient:
             raise IntegrationBlueprintApiClientError(msg)
         return issue_update.get("issue", {})
 
-    async def async_create_issue(
+    async def async_create_issue(  # noqa: PLR0913
         self,
         title: str,
         team_id: str,
@@ -351,6 +353,7 @@ class IntegrationBlueprintApiClient:
             due_date: Optional due date (ISO 8601 format)
             created_by_user: Name/identifier of the user creating the issue
             created_by_user_avatar_url: URL of the user's avatar
+
         """
         # Build variable declarations and input fields dynamically
         variable_declarations: list[str] = [
@@ -427,7 +430,7 @@ class IntegrationBlueprintApiClient:
             raise IntegrationBlueprintApiClientError(msg)
         return issue_create.get("issue", {})
 
-    async def async_create_issue_advanced(
+    async def async_create_issue_advanced(  # noqa: PLR0912, PLR0913, PLR0915
         self,
         title: str,
         team_id: str,
@@ -589,12 +592,13 @@ class IntegrationBlueprintApiClient:
             retry_on_auth_error=True,
         )
 
-    async def _api_wrapper(
+    async def _api_wrapper(  # noqa: PLR0912, PLR0915
         self,
         method: str,
         url: str,
         data: dict | None = None,
         headers: dict | None = None,
+        *,
         retry_on_auth_error: bool = False,
     ) -> Any:
         """Get information from the API."""
@@ -702,7 +706,6 @@ class IntegrationBlueprintApiClient:
                                     "GraphQL error user message: %s",
                                     user_msg,
                                 )
-                                print(f"User-presentable error message: {user_msg}")
 
                             # Log full error details for debugging
                             LOGGER.debug("GraphQL error details: %s", repr(err))
@@ -732,7 +735,6 @@ class IntegrationBlueprintApiClient:
                                 "GraphQL error user message: %s",
                                 user_msg,
                             )
-                            print(f"User-presentable error message: {user_msg}")
 
                         # Log full error details for debugging
                         LOGGER.debug("GraphQL error details: %s", repr(err))

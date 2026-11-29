@@ -219,7 +219,7 @@ class LinearTodoListEntity(
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()
 
-    async def async_update_todo_item(
+    async def async_update_todo_item(  # noqa: PLR0912, PLR0915
         self, item: TodoItem, update_fields: dict[str, Any] | None = None
     ) -> None:
         """Update an item in the todo list."""

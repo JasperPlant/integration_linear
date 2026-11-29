@@ -586,7 +586,8 @@ class LinearOptionsFlowHandler(config_entries.OptionsFlow):
             # Update only the specific fields needed
             entry_data[CONF_TEAMS] = self._selected_teams
             entry_data[CONF_TEAM_STATES] = self._team_states_config
-            # Only update API token if it's not OAuth (OAuth tokens are stored separately)
+            # Only update API token if it's not OAuth
+            # (OAuth tokens are stored separately)
             if CONF_API_TOKEN in entry.data:
                 entry_data[CONF_API_TOKEN] = self._api_token
 

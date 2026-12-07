@@ -7,6 +7,17 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 ## [Unreleased]
 
+### Added
+
+- The `integration_linear.create_issue` action has names, descriptions and input fields in Home Assistant's action editor.
+
+### Changed
+
+- This fork is now the maintainer and issue tracker of the integration: GitHub Issues are on, and the manifest's code owner and issue tracker point here. Fixes are still offered to hco/integration_linear.
+- The integration has the category "Calendars & todos".
+- Adding `integration_linear:` to `configuration.yaml` is reported as not supported; the integration is set up from the UI only.
+- The Lint and Validate workflows run on the `jasper` branch, and the HACS validation no longer skips the brand check.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

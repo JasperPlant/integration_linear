@@ -3,7 +3,7 @@
   "name": "Linear Integration",
   "codeowners": ["@hco"],
   "config_flow": true,
-  "documentation": "https://github.com/hco/integration_linear",
+  "documentation": "https://github.com/JasperPlant/integration_linear",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/hco/integration_linear/issues",
   "version": "0.1.0"

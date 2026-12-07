@@ -7,5 +7,5 @@
   "documentation": "https://github.com/JasperPlant/integration_linear",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/JasperPlant/integration_linear/issues",
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

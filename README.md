@@ -218,8 +218,8 @@ automation:
 
 ## Support
 
-- **Original integration**: bugs that also occur in the original integration belong in [hco/integration_linear issues](https://github.com/hco/integration_linear/issues)
-- **This fork**: has GitHub Issues turned off. Changes are offered upstream as pull requests
+- **Issues**: report bugs or request features on [GitHub Issues](https://github.com/JasperPlant/integration_linear/issues) of this fork
+- **Original integration**: fixes from this fork are also offered to [hco/integration_linear](https://github.com/hco/integration_linear) as pull requests
 - **Documentation**: this README; the original is at [hco/integration_linear](https://github.com/hco/integration_linear)
 
 ## Contributing

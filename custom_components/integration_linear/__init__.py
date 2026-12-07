@@ -35,6 +35,10 @@ PLATFORMS: list[Platform] = [
     Platform.TODO,
 ]
 
+# The integration is only set up from config entries; async_setup only
+# registers the create_issue action.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 # Track if service has been registered
 _SERVICE_REGISTERED = False
 

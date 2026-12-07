@@ -1,0 +1,40 @@
+create_issue:
+  fields:
+    team_identifier:
+      example: "ENG"
+      selector:
+        text:
+    team_id:
+      selector:
+        text:
+    title:
+      required: true
+      example: "Fix critical bug"
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    assignee_email:
+      example: "user@example.com"
+      selector:
+        text:
+          type: email
+    label_names:
+      example: "bug"
+      selector:
+        text:
+          multiple: true
+    state_name_or_id:
+      example: "In Progress"
+      selector:
+        text:
+    due_date:
+      selector:
+        date:
+    entry_id:
+      advanced: true
+      selector:
+        config_entry:
+          integration: integration_linear

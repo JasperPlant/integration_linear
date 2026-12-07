@@ -99,5 +99,49 @@
   },
   "application_credentials": {
     "description": "Navigate to the [Linear API settings]({console_url}) to create OAuth credentials. This integration uses PKCE OAuth and does not require a client secret."
+  },
+  "services": {
+    "create_issue": {
+      "name": "Create issue",
+      "description": "Creates a Linear issue with an assignee, labels, state and due date.",
+      "fields": {
+        "team_identifier": {
+          "name": "Team identifier",
+          "description": "The team's issue prefix, for example ENG. Use this or the team ID."
+        },
+        "team_id": {
+          "name": "Team ID",
+          "description": "The Linear team ID. Use this or the team identifier."
+        },
+        "title": {
+          "name": "Title",
+          "description": "The title of the issue."
+        },
+        "description": {
+          "name": "Description",
+          "description": "The description of the issue, in Markdown."
+        },
+        "assignee_email": {
+          "name": "Assignee email",
+          "description": "Email address of the Linear user to assign the issue to. The user must exist."
+        },
+        "label_names": {
+          "name": "Labels",
+          "description": "Names of labels to add. The labels must exist in the team."
+        },
+        "state_name_or_id": {
+          "name": "State",
+          "description": "Name or ID of the workflow state to set."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "The due date of the issue."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "The Linear entry to use when more than one is configured."
+        }
+      }
+    }
   }
 }

@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: "Documentation"
+    url: "https://github.com/JasperPlant/integration_linear#readme"
+    about: "Setup, usage and troubleshooting for this integration."
+  - name: "Original integration (hco/integration_linear)"
+    url: "https://github.com/hco/integration_linear"
+    about: "This repository is a fork. Fixes are also offered to the original integration as pull requests."

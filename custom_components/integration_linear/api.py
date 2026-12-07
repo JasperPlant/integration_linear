@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import socket
-from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 import async_timeout
 
 from .const import LOGGER
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
 
 LINEAR_GRAPHQL_ENDPOINT = "https://api.linear.app/graphql"
 HTTP_STATUS_BAD_REQUEST = 400
@@ -56,6 +58,61 @@ def _raise_graphql_error(error_messages: list[str]) -> None:
     """Raise GraphQL error."""
     error_msg = f"GraphQL errors: {', '.join(error_messages)}"
     raise IntegrationBlueprintApiClientError(error_msg)
+
+
+def _is_auth_error(response: aiohttp.ClientResponse, result: Any) -> bool:
+    """Return True if the response is an authentication error."""
+    if response.status in (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN):
+        return True
+    if response.status >= HTTP_STATUS_BAD_REQUEST and "errors" in result:
+        for err in result["errors"]:
+            message = err.get("message", "Unknown error")
+            status_code = err.get("extensions", {}).get("statusCode")
+            if status_code in (401, 403) or "unauthorized" in message.lower():
+                return True
+    return False
+
+
+def _log_graphql_errors(errors: list[dict[str, Any]]) -> list[str]:
+    """Log GraphQL errors and return their messages."""
+    error_messages = []
+    for err in errors:
+        error_messages.append(err.get("message", "Unknown error"))
+
+        # Extract user-presentable message if available
+        user_msg = err.get("extensions", {}).get("userPresentableMessage")
+        if user_msg:
+            LOGGER.error("GraphQL error user message: %s", user_msg)
+
+        # Log full error details for debugging
+        LOGGER.debug("GraphQL error details: %s", repr(err))
+    return error_messages
+
+
+def _raise_for_errors(response: aiohttp.ClientResponse, result: Any) -> None:
+    """Raise the matching exception if the response contains an error."""
+    # Check for HTTP errors
+    if response.status in (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN):
+        _raise_authentication_error()
+
+    if response.status >= HTTP_STATUS_BAD_REQUEST:
+        # Check for GraphQL errors in response
+        if "errors" in result:
+            error_messages = _log_graphql_errors(result["errors"])
+            if any("unauthorized" in msg.lower() for msg in error_messages):
+                _raise_authentication_error()
+            _raise_graphql_error(error_messages)
+        response.raise_for_status()
+
+    # Check for GraphQL errors in successful response
+    if "errors" in result:
+        error_messages = _log_graphql_errors(result["errors"])
+        if any(
+            "401" in msg or "403" in msg or "unauthorized" in msg.lower()
+            for msg in error_messages
+        ):
+            _raise_authentication_error()
+        _raise_graphql_error(error_messages)
 
 
 class IntegrationBlueprintApiClient:
@@ -395,6 +452,7 @@ class IntegrationBlueprintApiClient:
             created_by_user: Name/identifier of the user creating the issue
             created_by_user_avatar_url: URL of the user's avatar
             cycle_id: Optional cycle to add the issue to
+
         """
         # Build variable declarations and input fields dynamically
         variable_declarations: list[str] = [
@@ -505,33 +563,9 @@ class IntegrationBlueprintApiClient:
                 labels don't exist, or state doesn't exist.
 
         """
-        # Validate and get assignee if provided
-        assignee_id: str | None = None
-        if assignee_email:
-            user = await self.async_get_user_by_email(assignee_email)
-            if not user:
-                msg = f"User with email {assignee_email} not found"
-                raise IntegrationBlueprintApiClientError(msg)
-            assignee_id = user["id"]
-
-        # Validate and get labels if provided
-        label_ids: list[str] = []
-        if label_names:
-            for label_name in label_names:
-                label = await self.async_get_label_by_name(team_id, label_name)
-                if not label:
-                    msg = f"Label '{label_name}' not found for team {team_id}"
-                    raise IntegrationBlueprintApiClientError(msg)
-                label_ids.append(label["id"])
-
-        # Validate and get state if provided
-        state_id: str | None = None
-        if state_name_or_id:
-            state = await self.async_get_state_by_name_or_id(team_id, state_name_or_id)
-            if not state:
-                msg = f"State '{state_name_or_id}' not found for team {team_id}"
-                raise IntegrationBlueprintApiClientError(msg)
-            state_id = state["id"]
+        assignee_id, label_ids, state_id = await self._async_resolve_references(
+            team_id, assignee_email, label_names, state_name_or_id
+        )
 
         # Build variable declarations and input fields dynamically
         variable_declarations: list[str] = [
@@ -547,35 +581,21 @@ class IntegrationBlueprintApiClient:
             "teamId": team_id,
         }
 
-        if state_id:
-            variable_declarations.append("$stateId: String")
-            input_fields.append("stateId: $stateId")
-            variables["stateId"] = state_id
-
-        if assignee_id:
-            variable_declarations.append("$assigneeId: String")
-            input_fields.append("assigneeId: $assigneeId")
-            variables["assigneeId"] = assignee_id
-
-        if label_ids:
-            variable_declarations.append("$labelIds: [String!]")
-            input_fields.append("labelIds: $labelIds")
-            variables["labelIds"] = label_ids
-
-        if description:
-            variable_declarations.append("$description: String")
-            input_fields.append("description: $description")
-            variables["description"] = description
-
-        if due_date:
-            variable_declarations.append("$dueDate: TimelessDate")
-            input_fields.append("dueDate: $dueDate")
-            variables["dueDate"] = due_date
-
-        if created_by_user:
-            variable_declarations.append("$createAsUser: String")
-            input_fields.append("createAsUser: $createAsUser")
-            variables["createAsUser"] = created_by_user
+        # Optional input fields: (name, GraphQL type, value). Fields without a
+        # value are left out of the mutation.
+        optional_fields: list[tuple[str, str, Any]] = [
+            ("stateId", "String", state_id),
+            ("assigneeId", "String", assignee_id),
+            ("labelIds", "[String!]", label_ids),
+            ("description", "String", description),
+            ("dueDate", "TimelessDate", due_date),
+            ("createAsUser", "String", created_by_user),
+        ]
+        for name, gql_type, value in optional_fields:
+            if value:
+                variable_declarations.append(f"${name}: {gql_type}")
+                input_fields.append(f"{name}: ${name}")
+                variables[name] = value
 
         variable_decls_str = ",\n            ".join(variable_declarations)
         input_fields_str = ",\n                    ".join(input_fields)
@@ -624,6 +644,50 @@ class IntegrationBlueprintApiClient:
             raise IntegrationBlueprintApiClientError(msg)
         return issue_create.get("issue", {})
 
+    async def _async_resolve_references(
+        self,
+        team_id: str,
+        assignee_email: str | None,
+        label_names: list[str] | None,
+        state_name_or_id: str | None,
+    ) -> tuple[str | None, list[str], str | None]:
+        """
+        Look up the IDs for an assignee email, label names and a state.
+
+        Returns (assignee_id, label_ids, state_id). Values that were not given
+        are returned as None (or an empty list for labels).
+
+        Raises:
+            IntegrationBlueprintApiClientError: If the user, a label or the
+                state does not exist.
+
+        """
+        assignee_id: str | None = None
+        if assignee_email:
+            user = await self.async_get_user_by_email(assignee_email)
+            if not user:
+                msg = f"User with email {assignee_email} not found"
+                raise IntegrationBlueprintApiClientError(msg)
+            assignee_id = user["id"]
+
+        label_ids: list[str] = []
+        for label_name in label_names or []:
+            label = await self.async_get_label_by_name(team_id, label_name)
+            if not label:
+                msg = f"Label '{label_name}' not found for team {team_id}"
+                raise IntegrationBlueprintApiClientError(msg)
+            label_ids.append(label["id"])
+
+        state_id: str | None = None
+        if state_name_or_id:
+            state = await self.async_get_state_by_name_or_id(team_id, state_name_or_id)
+            if not state:
+                msg = f"State '{state_name_or_id}' not found for team {team_id}"
+                raise IntegrationBlueprintApiClientError(msg)
+            state_id = state["id"]
+
+        return assignee_id, label_ids, state_id
+
     async def _graphql_query(self, query: str, variables: dict | None = None) -> Any:
         """Execute a GraphQL query."""
         LOGGER.debug("Executing GraphQL query: %s", query)
@@ -638,165 +702,95 @@ class IntegrationBlueprintApiClient:
             retry_on_auth_error=True,
         )
 
+    async def _async_request(
+        self,
+        method: str,
+        url: str,
+        data: dict | None,
+        headers: dict | None,
+    ) -> tuple[aiohttp.ClientResponse, Any]:
+        """Send a request and return the response and its JSON body."""
+        response = await self._session.request(
+            method=method,
+            url=url,
+            headers=headers,
+            json=data,
+        )
+        # Read response body before checking status
+        result = await response.json()
+        return response, result
+
+    async def _async_retry_with_fresh_token(
+        self,
+        method: str,
+        url: str,
+        data: dict | None,
+        headers: dict | None,
+    ) -> tuple[aiohttp.ClientResponse, Any]:
+        """Retry a request after an auth error, refreshing the token if needed."""
+        LOGGER.info("Authentication error detected, attempting token refresh")
+        async with self._refresh_lock:
+            # After acquiring the lock, check if another task
+            # already refreshed by retrying with the current token
+            retry_headers = dict(headers) if headers else {}
+            retry_headers["Authorization"] = self._authorization_header(self._api_token)
+            response, result = await self._async_request(
+                method, url, data, retry_headers
+            )
+
+            # Check if the retry succeeded (token was already refreshed)
+            if response.status not in (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN):
+                # Another task already refreshed the token
+                LOGGER.debug("Token was already refreshed by another request")
+                return response, result
+
+            # We need to refresh the token
+            try:
+                LOGGER.debug("Refreshing token")
+                new_token = await self._token_refresh_callback()
+                self._api_token = new_token
+                # Retry the request with the new token
+                retry_headers["Authorization"] = self._authorization_header(new_token)
+                LOGGER.debug("Retrying request with refreshed token")
+                response, result = await self._async_request(
+                    method, url, data, retry_headers
+                )
+                LOGGER.debug("Response after retry: %r", result)
+            except Exception as refresh_exception:
+                LOGGER.error("Token refresh failed: %s", refresh_exception)
+                msg = "Invalid API token"
+                raise IntegrationBlueprintApiClientAuthenticationError(
+                    msg
+                ) from refresh_exception
+            return response, result
+
     async def _api_wrapper(
         self,
         method: str,
         url: str,
         data: dict | None = None,
         headers: dict | None = None,
+        *,
         retry_on_auth_error: bool = False,
     ) -> Any:
         """Get information from the API."""
         try:
             async with async_timeout.timeout(10):
-                response = await self._session.request(
-                    method=method,
-                    url=url,
-                    headers=headers,
-                    json=data,
-                )
-
-                # Read response body before checking status
-                result = await response.json()
+                response, result = await self._async_request(method, url, data, headers)
                 LOGGER.debug("Response: %r", result)
-
-                # Check for authentication errors
-                is_auth_error = False
-                if response.status in (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN):
-                    is_auth_error = True
-                elif response.status >= HTTP_STATUS_BAD_REQUEST and "errors" in result:
-                    error_messages = []
-                    for err in result["errors"]:
-                        message = err.get("message", "Unknown error")
-                        error_messages.append(message)
-                        extensions = err.get("extensions", {})
-                        status_code = extensions.get("statusCode")
-                        is_unauthorized = "unauthorized" in message.lower()
-                        if status_code in (401, 403) or is_unauthorized:
-                            is_auth_error = True
-                            break
 
                 # Try to refresh token if we have a callback and this is an auth error
                 has_refresh = self._token_refresh_callback is not None
-                if is_auth_error and retry_on_auth_error and has_refresh:
-                    LOGGER.info(
-                        "Authentication error detected, attempting token refresh"
+                if (
+                    _is_auth_error(response, result)
+                    and retry_on_auth_error
+                    and has_refresh
+                ):
+                    response, result = await self._async_retry_with_fresh_token(
+                        method, url, data, headers
                     )
-                    async with self._refresh_lock:
-                        # After acquiring the lock, check if another task
-                        # already refreshed by retrying with the current token
-                        retry_headers = dict(headers) if headers else {}
-                        retry_headers["Authorization"] = self._authorization_header(
-                            self._api_token
-                        )
-                        response = await self._session.request(
-                            method=method,
-                            url=url,
-                            headers=retry_headers,
-                            json=data,
-                        )
-                        result = await response.json()
 
-                        # Check if the retry succeeded (token was already refreshed)
-                        is_still_unauthorized = response.status in (
-                            HTTP_STATUS_UNAUTHORIZED,
-                            HTTP_STATUS_FORBIDDEN,
-                        )
-                        if not is_still_unauthorized:
-                            # Another task already refreshed the token
-                            LOGGER.debug(
-                                "Token was already refreshed by another request"
-                            )
-                        else:
-                            # We need to refresh the token
-                            try:
-                                LOGGER.debug("Refreshing token")
-                                new_token = await self._token_refresh_callback()
-                                self._api_token = new_token
-                                # Retry the request with the new token
-                                retry_headers["Authorization"] = (
-                                    self._authorization_header(new_token)
-                                )
-                                LOGGER.debug("Retrying request with refreshed token")
-                                response = await self._session.request(
-                                    method=method,
-                                    url=url,
-                                    headers=retry_headers,
-                                    json=data,
-                                )
-                                result = await response.json()
-                                LOGGER.debug("Response after retry: %r", result)
-                            except Exception as refresh_exception:
-                                LOGGER.error(
-                                    "Token refresh failed: %s", refresh_exception
-                                )
-                                msg = "Invalid API token"
-                                raise IntegrationBlueprintApiClientAuthenticationError(
-                                    msg
-                                ) from refresh_exception
-
-                # Check for HTTP errors
-                if response.status in (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN):
-                    _raise_authentication_error()
-
-                if response.status >= HTTP_STATUS_BAD_REQUEST:
-                    # Check for GraphQL errors in response
-                    if "errors" in result:
-                        error_messages = []
-                        for err in result["errors"]:
-                            message = err.get("message", "Unknown error")
-                            error_messages.append(message)
-
-                            # Extract user-presentable message if available
-                            extensions = err.get("extensions", {})
-                            user_msg = extensions.get("userPresentableMessage")
-                            if user_msg:
-                                LOGGER.error(
-                                    "GraphQL error user message: %s",
-                                    user_msg,
-                                )
-                                print(f"User-presentable error message: {user_msg}")
-
-                            # Log full error details for debugging
-                            LOGGER.debug("GraphQL error details: %s", repr(err))
-
-                        if response.status in (
-                            HTTP_STATUS_UNAUTHORIZED,
-                            HTTP_STATUS_FORBIDDEN,
-                        ) or any(
-                            "unauthorized" in msg.lower() for msg in error_messages
-                        ):
-                            _raise_authentication_error()
-                        _raise_graphql_error(error_messages)
-                    response.raise_for_status()
-
-                # Check for GraphQL errors in successful response
-                if "errors" in result:
-                    error_messages = []
-                    for err in result["errors"]:
-                        message = err.get("message", "Unknown error")
-                        error_messages.append(message)
-
-                        # Extract user-presentable message if available
-                        extensions = err.get("extensions", {})
-                        user_msg = extensions.get("userPresentableMessage")
-                        if user_msg:
-                            LOGGER.error(
-                                "GraphQL error user message: %s",
-                                user_msg,
-                            )
-                            print(f"User-presentable error message: {user_msg}")
-
-                        # Log full error details for debugging
-                        LOGGER.debug("GraphQL error details: %s", repr(err))
-
-                    if any(
-                        "401" in msg or "403" in msg or "unauthorized" in msg.lower()
-                        for msg in error_messages
-                    ):
-                        _raise_authentication_error()
-                    _raise_graphql_error(error_messages)
-
+                _raise_for_errors(response, result)
                 return result
 
         except TimeoutError as exception:

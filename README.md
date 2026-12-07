@@ -57,13 +57,13 @@ This integration is not available in the HACS default store, but you can install
 8. Click on the integration and then click **"Download"**
 9. **Restart Home Assistant** to activate the integration
 
-This fork has no releases. HACS installs the latest commit of the default branch, `jasper`, and offers an update when that branch changes.
+This fork publishes versioned releases. HACS installs the latest release and offers an update when a new one is published. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ### Manual Installation
 
 If you prefer to install manually:
 
-1. Download the `jasper` branch as a ZIP file: [integration_linear-jasper.zip](https://github.com/JasperPlant/integration_linear/archive/refs/heads/jasper.zip)
+1. Download the source code of the latest version from the [releases page](https://github.com/JasperPlant/integration_linear/releases)
 2. Extract the `custom_components/integration_linear` folder
 3. Copy it to your Home Assistant `custom_components` directory
 4. Restart Home Assistant

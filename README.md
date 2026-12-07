@@ -2,6 +2,8 @@
 
 # Linear Integration for Home Assistant
 
+> **This is a fork** of [hco/integration_linear](https://github.com/hco/integration_linear) by Jasper Plantinga. The `jasper` branch contains fixes and features that are offered upstream but not merged yet, such as setting up with a personal API key ([hco/integration_linear#30](https://github.com/hco/integration_linear/issues/30)), loading all issues, and a todo list for the active cycle. Install this fork if you need those now; otherwise use the original repository.
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
 Integrate your Linear workspace with Home Assistant to manage your project issues directly from your smart home dashboard. This integration creates Todo list entities for each Linear team, allowing you to view, create, update, and complete issues without leaving Home Assistant.
@@ -10,14 +12,31 @@ Integrate your Linear workspace with Home Assistant to manage your project issue
 
 - **Todo List Integration**: View your Linear issues as todo items in Home Assistant's native Todo list interface
 - **Multi-Team Support**: Configure multiple Linear teams, each appearing as a separate todo list entity
-- **Active Cycle List**: For teams that use cycles, an extra todo list shows only the issues in the current cycle
+- **Active Cycle List**: For teams that use cycles, an extra todo list shows only the issues in the current cycle. Items you add there go into the active cycle
+- **All Issues Loaded**: Issues are fetched page by page, so teams with more than 50 matching issues show all of them
 - **Create Issues**: Add new issues directly from Home Assistant
-- **Update Issues**: Modify issue titles, descriptions, and due dates
-- **Status Management**: Mark issues as completed or move them back to todo status- **Configurable Workflow States**: Map your Linear workflow states to todo/completed/removed statuses
+- **Update Issues**: Change descriptions and due dates
+- **Status Management**: Mark issues as completed or move them back to todo status
+- **Configurable Workflow States**: Map your Linear workflow states to todo/completed/removed statuses
+- **Advanced Issue Creation**: The `integration_linear.create_issue` action sets assignee, labels, state and due date (see below)
+- **API Key or OAuth**: Set up with a personal API key (works in every workspace) or with OAuth
+- **Re-authentication**: When an API key is revoked, Home Assistant asks for a new one instead of silently showing empty lists
+- **Linear Logo**: Shown in Home Assistant 2026.3 and later
+
+### Planned
+
+Ideas for later. Not built yet:
+
+- **Cycle sensors**: cycle number, start and end date, progress, and the number of open and completed issues
+- **Cycle calendar**: a calendar entity with cycles, for automations at the start or end of a cycle
+- **Create in the current cycle**: an option for `integration_linear.create_issue` to add the issue to the active cycle
+- **OAuth via Application Credentials**: each user registers their own Linear OAuth app in Home Assistant, which also makes re-authentication for OAuth entries possible
+- **Token refresh in the options**: refresh the OAuth access token before changing the options of an OAuth entry
+- **Towards Home Assistant Core** (long term): a separate Python library on PyPI, tests, and the domain `linear`
 
 ## Installation
 
-This integration is not yet available in the HACS default store, but you can install it as a custom repository.
+This integration is not available in the HACS default store, but you can install it as a custom repository.
 
 ### Prerequisites
 
@@ -30,7 +49,7 @@ This integration is not yet available in the HACS default store, but you can ins
 2. Click on the **three dots** (⋮) in the top right corner
 3. Select **"Custom repositories"**
 4. Enter the following information:
-   - **Repository**: `https://github.com/hco/integration_linear`
+   - **Repository**: `https://github.com/JasperPlant/integration_linear`
    - **Category**: Select **"Integration"**
 5. Click **"ADD"**
 6. Return to the HACS **Integrations** page
@@ -38,11 +57,13 @@ This integration is not yet available in the HACS default store, but you can ins
 8. Click on the integration and then click **"Download"**
 9. **Restart Home Assistant** to activate the integration
 
+This fork has no releases. HACS installs the latest commit of the default branch, `jasper`, and offers an update when that branch changes.
+
 ### Manual Installation
 
 If you prefer to install manually:
 
-1. Download the latest release from the [releases page](https://github.com/hco/integration_linear/releases)
+1. Download the `jasper` branch as a ZIP file: [integration_linear-jasper.zip](https://github.com/JasperPlant/integration_linear/archive/refs/heads/jasper.zip)
 2. Extract the `custom_components/integration_linear` folder
 3. Copy it to your Home Assistant `custom_components` directory
 4. Restart Home Assistant
@@ -197,8 +218,9 @@ automation:
 
 ## Support
 
-- **Issues**: Report bugs or request features on [GitHub Issues](https://github.com/hco/integration_linear/issues)
-- **Documentation**: Check the [GitHub repository](https://github.com/hco/integration_linear) for more details
+- **Original integration**: bugs that also occur in the original integration belong in [hco/integration_linear issues](https://github.com/hco/integration_linear/issues)
+- **This fork**: has GitHub Issues turned off. Changes are offered upstream as pull requests
+- **Documentation**: this README; the original is at [hco/integration_linear](https://github.com/hco/integration_linear)
 
 ## Contributing
 
@@ -206,4 +228,6 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for gui
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. The original integration is by [hco](https://github.com/hco); this fork keeps that license.
+
+The Linear name and logo are trademarks of Linear. This integration is not affiliated with or endorsed by Linear.

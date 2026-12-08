@@ -7,8 +7,17 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 ## [Unreleased]
 
+### Changed
+
+- Renaming an item in Home Assistant now renames the Linear issue, and clearing a description or due date clears it in Linear.
+
 ### Fixed
 
+- Editing the description or due date of an issue no longer moves it back to the first todo state. Before, an issue in for example "In Progress" was moved to the first todo state on every edit.
+- Checking off or editing an item only sends the fields that changed. Before, it also resent the description and due date from the last refresh, which could overwrite changes made in Linear in the meantime.
+- The `integration_linear.create_issue` action no longer fails with an `AttributeError` when a Linear entry is disabled or failed to set up; it uses a loaded entry, or shows a clear error.
+- Teams, labels and workflow states are loaded beyond the first 50, so all teams appear in the setup and `create_issue` finds every label.
+- The active cycle list now appears as soon as a refresh shows that the team uses cycles, also when the first request failed at startup or cycles are turned on later. A temporary error no longer empties the list.
 - Links that pointed to the non-existent repository `ludeeus/integration_linear` now point to the [integration blueprint](https://github.com/ludeeus/integration_blueprint) this integration was created from.
 
 ## [0.5.0] - 2026-12-07

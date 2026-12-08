@@ -15,7 +15,7 @@ Integrate your Linear workspace with Home Assistant to manage your project issue
 - **Active Cycle List**: For teams that use cycles, an extra todo list shows only the issues in the current cycle. Items you add there go into the active cycle
 - **All Issues Loaded**: Issues are fetched page by page, so teams with more than 50 matching issues show all of them
 - **Create Issues**: Add new issues directly from Home Assistant
-- **Update Issues**: Change descriptions and due dates
+- **Update Issues**: Rename issues and change or clear descriptions and due dates. Only the fields you change are sent to Linear
 - **Status Management**: Mark issues as completed or move them back to todo status
 - **Configurable Workflow States**: Map your Linear workflow states to todo/completed/removed statuses
 - **Advanced Issue Creation**: The `integration_linear.create_issue` action sets assignee, labels, state and due date (see below)

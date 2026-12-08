@@ -11,8 +11,9 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_loaded_integration
@@ -52,36 +53,35 @@ async def _async_handle_create_issue(hass: HomeAssistant, call: ServiceCall) -> 
 
     if not title:
         msg = "title is required"
-        raise ValueError(msg)
+        raise ServiceValidationError(msg)
 
     if not team_id and not team_identifier:
         msg = "Either team_id or team_identifier is required"
-        raise ValueError(msg)
+        raise ServiceValidationError(msg)
 
     if team_id and team_identifier:
         msg = "Cannot specify both team_id and team_identifier"
-        raise ValueError(msg)
+        raise ServiceValidationError(msg)
 
-    # Find the config entry for this integration
-    # We'll use the first entry found, or allow specifying entry_id
+    # Use the entry given by entry_id, or else the first loaded Linear entry.
+    # Only loaded entries have runtime_data: Home Assistant removes it when
+    # an entry is unloaded, and it is never set when setup failed.
     entry_id = call.data.get("entry_id")
     if entry_id:
         config_entry = hass.config_entries.async_get_entry(entry_id)
+        if (
+            config_entry is None
+            or config_entry.domain != DOMAIN
+            or config_entry.state is not ConfigEntryState.LOADED
+        ):
+            msg = f"Config entry {entry_id} is not a loaded {DOMAIN} entry"
+            raise ServiceValidationError(msg)
     else:
-        # Find the first entry for this domain
-        entries = [
-            entry
-            for entry in hass.config_entries.async_entries(DOMAIN)
-            if entry.runtime_data is not None
-        ]
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
         if not entries:
-            msg = f"No {DOMAIN} integration found"
-            raise ValueError(msg)
+            msg = f"No loaded {DOMAIN} entry found"
+            raise ServiceValidationError(msg)
         config_entry = entries[0]
-
-    if not config_entry or not config_entry.runtime_data:
-        msg = f"Config entry not found or not initialized for {DOMAIN}"
-        raise ValueError(msg)
 
     client = config_entry.runtime_data.client
     LOGGER.debug("Fetching Team ID")

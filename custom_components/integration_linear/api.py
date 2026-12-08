@@ -20,6 +20,8 @@ HTTP_STATUS_UNAUTHORIZED = 401
 HTTP_STATUS_FORBIDDEN = 403
 # Issues per request when paginating (Linear allows 1-250, default 50)
 ISSUES_PAGE_SIZE = 100
+# Nodes per request for other paginated lists (teams, states, labels)
+PAGE_SIZE = 100
 
 
 class IntegrationBlueprintApiClientError(Exception):
@@ -151,6 +153,33 @@ class IntegrationBlueprintApiClient:
             return f"Bearer {token}"
         return token
 
+    async def _async_get_all_nodes(
+        self,
+        query: str,
+        path: tuple[str, ...],
+        variables: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        Return the nodes of all pages of a paginated connection.
+
+        Linear returns at most `first` nodes per request (50 by default). The
+        query must take $first and $after, and select pageInfo { hasNextPage
+        endCursor } and nodes on the connection at `path` below "data".
+        """
+        variables = {**(variables or {}), "first": PAGE_SIZE}
+        nodes: list[dict[str, Any]] = []
+        while True:
+            result = await self._graphql_query(query, variables)
+            connection: dict[str, Any] = result.get("data") or {}
+            for key in path:
+                connection = connection.get(key) or {}
+            nodes.extend(connection.get("nodes", []))
+            page_info = connection.get("pageInfo") or {}
+            end_cursor = page_info.get("endCursor")
+            if not page_info.get("hasNextPage") or not end_cursor:
+                return nodes
+            variables["after"] = end_cursor
+
     async def async_validate_token(self) -> None:
         """Validate the API token by making a simple query."""
         query = "query { viewer { id } }"
@@ -158,9 +187,22 @@ class IntegrationBlueprintApiClient:
 
     async def async_get_teams(self) -> list[dict[str, Any]]:
         """Get all teams for the authenticated user."""
-        query = "query { teams { nodes { id name key } } }"
-        result = await self._graphql_query(query)
-        return result.get("data", {}).get("teams", {}).get("nodes", [])
+        query = """
+        query GetTeams($first: Int!, $after: String) {
+            teams(first: $first, after: $after) {
+                pageInfo {
+                    hasNextPage
+                    endCursor
+                }
+                nodes {
+                    id
+                    name
+                    key
+                }
+            }
+        }
+        """
+        return await self._async_get_all_nodes(query, ("teams",))
 
     async def async_get_team_by_identifier(
         self, identifier: str
@@ -175,9 +217,13 @@ class IntegrationBlueprintApiClient:
     async def async_get_workflow_states(self, team_id: str) -> list[dict[str, Any]]:
         """Get workflow states for a specific team."""
         query = """
-        query GetTeamStates($teamId: String!) {
+        query GetTeamStates($teamId: String!, $first: Int!, $after: String) {
             team(id: $teamId) {
-                states {
+                states(first: $first, after: $after) {
+                    pageInfo {
+                        hasNextPage
+                        endCursor
+                    }
                     nodes {
                         id
                         name
@@ -187,9 +233,9 @@ class IntegrationBlueprintApiClient:
             }
         }
         """
-        variables = {"teamId": team_id}
-        result = await self._graphql_query(query, variables)
-        return result.get("data", {}).get("team", {}).get("states", {}).get("nodes", [])
+        return await self._async_get_all_nodes(
+            query, ("team", "states"), {"teamId": team_id}
+        )
 
     async def async_get_user_by_email(self, email: str) -> dict[str, Any] | None:
         """Get a user by email address."""
@@ -212,9 +258,13 @@ class IntegrationBlueprintApiClient:
     async def async_get_labels(self, team_id: str) -> list[dict[str, Any]]:
         """Get all labels for a specific team."""
         query = """
-        query GetTeamLabels($teamId: String!) {
+        query GetTeamLabels($teamId: String!, $first: Int!, $after: String) {
             team(id: $teamId) {
-                labels {
+                labels(first: $first, after: $after) {
+                    pageInfo {
+                        hasNextPage
+                        endCursor
+                    }
                     nodes {
                         id
                         name
@@ -223,9 +273,9 @@ class IntegrationBlueprintApiClient:
             }
         }
         """
-        variables = {"teamId": team_id}
-        result = await self._graphql_query(query, variables)
-        return result.get("data", {}).get("team", {}).get("labels", {}).get("nodes", [])
+        return await self._async_get_all_nodes(
+            query, ("team", "labels"), {"teamId": team_id}
+        )
 
     async def async_get_label_by_name(
         self, team_id: str, label_name: str

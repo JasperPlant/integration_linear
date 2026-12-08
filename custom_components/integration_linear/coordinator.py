@@ -120,7 +120,14 @@ class BlueprintDataUpdateCoordinator(DataUpdateCoordinator):
                 team_id,
                 exception,
             )
-            return {"cycles_enabled": False, "active_cycle": None}
+            # Keep the last known cycle data, so a temporary error does not
+            # empty the active cycle list. Before the first successful fetch,
+            # cycles_enabled stays None (unknown).
+            previous = (self.data or {}).get(team_id, {})
+            return {
+                "cycles_enabled": previous.get("cycles_enabled"),
+                "active_cycle": previous.get("active_cycle"),
+            }
 
         cycle = cycle_info["active_cycle"]
         if not cycle_info["cycles_enabled"] or not cycle:

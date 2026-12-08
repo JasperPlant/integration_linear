@@ -7,6 +7,10 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 ## [Unreleased]
 
+### Fixed
+
+- Links that pointed to the non-existent repository `ludeeus/integration_linear` now point to the [integration blueprint](https://github.com/ludeeus/integration_blueprint) this integration was created from.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

@@ -1,5 +1,5 @@
 {
-  "name": "ludeeus/integration_linear",
+  "name": "integration_linear",
   "image": "mcr.microsoft.com/devcontainers/python:3.13",
   "postCreateCommand": "scripts/setup",
   "forwardPorts": [8123],

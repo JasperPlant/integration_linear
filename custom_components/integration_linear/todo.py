@@ -260,118 +260,92 @@ class LinearTodoListEntity(
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()
 
-    def _state_for_status(
+    def _find_issue(
+        self, uid: str | None
+    ) -> tuple[dict[str, Any], TodoItemStatus] | None:
+        """Return the issue for a todo item as last fetched, and its status."""
+        team_data = self._get_issues()
+        for key, status in (
+            ("todo", TodoItemStatus.NEEDS_ACTION),
+            ("completed", TodoItemStatus.COMPLETED),
+        ):
+            for issue in team_data.get(key, []):
+                if issue.get("id") == uid:
+                    return issue, status
+        return None
+
+    def _state_id_for_status(
         self,
         status: TodoItemStatus,
         todo_states: list[str],
         completed_state: str | None,
-    ) -> tuple[str, str]:
+    ) -> str:
         """
-        Return the Linear state ID for a todo status, and a label for logging.
+        Return the Linear state ID for a todo status.
 
         COMPLETED maps to the completed state, NEEDS_ACTION to the first todo
         state. Raises ValueError if that state is not configured.
         """
         if status == TodoItemStatus.COMPLETED:
-            state_id, label, kind = completed_state, "completed", "completed state"
+            state_id, kind = completed_state, "completed state"
         else:
             state_id = todo_states[0] if todo_states else None
-            label, kind = "todo", "todo states"
+            kind = "todo states"
         if not state_id:
-            error_msg = (
-                f"No {kind} configured for team {self._team_name} ({self._team_id})"
-            )
-            LOGGER.error(error_msg)
-            raise ValueError(error_msg)
-        return state_id, label
+            msg = f"No {kind} configured for team {self._team_name} ({self._team_id})"
+            raise ValueError(msg)
+        return state_id
 
-    async def async_update_todo_item(
-        self, item: TodoItem, update_fields: dict[str, Any] | None = None
-    ) -> None:
-        """Update an item in the todo list."""
+    async def async_update_todo_item(self, item: TodoItem) -> None:
+        """
+        Update an item in the todo list.
+
+        Home Assistant passes the complete item, not the fields that changed.
+        Compare it with the issue as last fetched from Linear and only send
+        what changed. This keeps the issue's state (for example "In Progress")
+        when only the description or due date is edited, does not overwrite
+        changes made in Linear since the last refresh, and sends an explicit
+        empty value when a description or due date is cleared.
+        """
         client = self.coordinator.config_entry.runtime_data.client
         team_states = self.coordinator.config_entry.data.get(CONF_TEAM_STATES, {})
         team_config = team_states.get(self._team_id, {})
-        todo_states = team_config.get("todo_states", [])
-        completed_state = team_config.get("completed_state")
 
-        issue_id = item.uid
-        # Check if description needs to be updated before modifying update_fields
-        # If update_fields is None, it means all fields are being updated
-        # If "description" is in update_fields, it's explicitly being updated
-        description_updated = update_fields is None or "description" in (
-            update_fields or {}
-        )
-        # Check if due date needs to be updated
-        due_updated = update_fields is None or "due" in (update_fields or {})
+        found = self._find_issue(item.uid)
+        if found is None:
+            # Not in the last refresh: compare against an empty issue, so the
+            # state, title and any set description or due date are sent.
+            LOGGER.debug("Issue %s not in the last refresh", item.uid)
+            old_issue: dict[str, Any] = {}
+            old_status: TodoItemStatus | None = None
+        else:
+            old_issue, old_status = found
 
-        # Handle case where update_fields might be None or empty
-        if update_fields is None:
-            update_fields = {}
-        new_status = update_fields.get("status")
-
-        # If status is not in update_fields, check the item's current status
-        # This handles cases where Home Assistant passes the updated item directly
-        if new_status is None:
-            new_status = item.status
-
-        LOGGER.debug(
-            "Updating todo item %s: new_status=%s, update_fields=%s, "
-            "description_updated=%s, due_updated=%s",
-            issue_id,
-            new_status,
-            update_fields,
-            description_updated,
-            due_updated,
-        )
-
-        # Determine if we need to update status
-        # Only COMPLETED and NEEDS_ACTION are handled
-        status_changed = new_status in (
-            TodoItemStatus.COMPLETED,
-            TodoItemStatus.NEEDS_ACTION,
-        )
-
-        if new_status is not None and not status_changed:
-            LOGGER.warning(
-                "Unknown status update for issue %s: %s (update_fields: %s)",
-                issue_id,
-                new_status,
-                update_fields,
+        changes: dict[str, Any] = {}
+        if item.summary and item.summary != old_issue.get("title"):
+            changes["title"] = item.summary
+        if (item.description or "") != (old_issue.get("description") or ""):
+            changes["description"] = item.description or ""
+        new_due = self._format_due_date(item.due)
+        old_due = self._format_due_date(self._parse_due_date(old_issue.get("dueDate")))
+        if new_due != old_due:
+            changes["due_date"] = new_due
+        if (
+            item.status in (TodoItemStatus.NEEDS_ACTION, TodoItemStatus.COMPLETED)
+            and item.status != old_status
+        ):
+            changes["state_id"] = self._state_id_for_status(
+                item.status,
+                team_config.get("todo_states", []),
+                team_config.get("completed_state"),
             )
 
-        # Check if we need to update any fields (description, due, or status)
-        fields_updated = description_updated or due_updated
-        if fields_updated or status_changed:
-            # Description, due date and status are updated in one call
-            state_id, state_label = (
-                self._state_for_status(new_status, todo_states, completed_state)
-                if status_changed
-                else (None, None)
-            )
-            try:
-                await client.async_update_issue(
-                    issue_id=issue_id,
-                    state_id=state_id,
-                    description=item.description if description_updated else None,
-                    due_date=(self._format_due_date(item.due) if due_updated else None),
-                )
-            except Exception as e:
-                if state_label:
-                    LOGGER.error(
-                        "Failed to update issue %s to %s state: %s",
-                        issue_id,
-                        state_label,
-                        e,
-                    )
-                raise
-            if state_label:
-                LOGGER.debug(
-                    "Successfully moved issue %s to %s state%s",
-                    issue_id,
-                    state_label,
-                    " with field updates" if fields_updated else "",
-                )
+        if not changes:
+            LOGGER.debug("No changes to send for issue %s", item.uid)
+            return
+
+        LOGGER.debug("Updating issue %s: %s", item.uid, sorted(changes))
+        await client.async_update_issue(issue_id=item.uid, **changes)
 
         # Refresh coordinator to sync UI
         await self.coordinator.async_request_refresh()

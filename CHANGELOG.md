@@ -7,6 +7,8 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
 ### Changed
 
 - Renaming an item in Home Assistant now renames the Linear issue, and clearing a description or due date clears it in Linear.
@@ -79,7 +81,8 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 The version of [hco/integration_linear](https://github.com/hco/integration_linear) this fork is based on: a todo list per Linear team with configurable workflow states, creating and updating issues, the `integration_linear.create_issue` action, and setup with OAuth through a built-in OAuth app.
 
-[Unreleased]: https://github.com/JasperPlant/integration_linear/compare/v0.5.0...jasper
+[Unreleased]: https://github.com/JasperPlant/integration_linear/compare/v0.5.1...jasper
+[0.5.1]: https://github.com/JasperPlant/integration_linear/releases/tag/v0.5.1
 [0.5.0]: https://github.com/JasperPlant/integration_linear/releases/tag/v0.5.0
 [0.4.0]: https://github.com/JasperPlant/integration_linear/releases/tag/v0.4.0
 [0.3.0]: https://github.com/JasperPlant/integration_linear/tree/d87821f

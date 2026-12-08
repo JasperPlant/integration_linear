@@ -58,7 +58,8 @@ Per nieuwe versie:
 ## Stand bij hco
 
 - Issue [hco/integration_linear#30](https://github.com/hco/integration_linear/issues/30) (inlogbug) staat open; hco werkt onregelmatig aan de repo.
-- Klaar om aan te bieden als PR: `fix/config-flow-api-key`, `fix/issue-pagination`, `feat/active-cycle-todo`, `feat/brand-images` (logo: hco's keuze, merkrecht van Linear), `chore/fix-ruff-errors`, `fix/hassfest` (services.yaml, CONFIG_SCHEMA, categorie).
+- Klaar om aan te bieden als PR: `fix/config-flow-api-key`, `fix/issue-pagination`, `feat/active-cycle-todo`, `feat/brand-images` (logo: hco's keuze, merkrecht van Linear), `chore/fix-ruff-errors`, `fix/hassfest` (services.yaml, CONFIG_SCHEMA, categorie), `chore/blueprint-leftovers` (kapotte links naar `ludeeus/integration_linear`).
+- De klassenamen met "Blueprint" (`IntegrationBlueprintApiClient` enz.) zijn een overblijfsel van het sjabloon. Niet hernoemen zolang er PR's voor hco openstaan: het raakt elk bestand. De copyright-regel van ludeeus in `LICENSE` blijft staan (MIT).
 - In `jasper` is deze fork maintainer en issue-tracker (`codeowners` @JasperPlant, issues aan). De workflows Lint en Validate draaien op `jasper`; ze moeten groen zijn vóór een release en vóór een aanmelding bij de HACS-standaardlijst (Marketplace).
 - De PR-tekst, de status en de open punten staan als opmerkingen bij Linear-issue JAS-320. Controleer vóór een PR of `upstream/main` veranderd is; zo ja, rebase en onderteken opnieuw.
 - Geplande functies staan onder "Planned" in de README. Maak daar geen Linear-issues voor zolang ik er niet aan werk.

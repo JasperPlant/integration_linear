@@ -11,6 +11,7 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -43,7 +44,7 @@ async def async_setup_entry(
         team_map = {team_id: team_id for team_id in selected_teams}
 
     coordinator = entry.runtime_data.coordinator
-    entities: list[LinearTodoListEntity] = [
+    async_add_entities(
         LinearTodoListEntity(
             coordinator=coordinator,
             team_id=team_id,
@@ -51,19 +52,37 @@ async def async_setup_entry(
             entry_id=entry.entry_id,
         )
         for team_id in selected_teams
-    ]
-    # An extra list with the active cycle, for teams that use cycles
-    entities.extend(
-        LinearActiveCycleTodoListEntity(
-            coordinator=coordinator,
-            team_id=team_id,
-            team_name=team_map.get(team_id, team_id),
-            entry_id=entry.entry_id,
-        )
-        for team_id in selected_teams
-        if (coordinator.data or {}).get(team_id, {}).get("cycles_enabled")
     )
-    async_add_entities(entities)
+
+    # An extra list with the active cycle, for teams that use cycles. It is
+    # added as soon as a refresh shows that the team has cycles enabled, so
+    # also after startup: when the first cycle request failed, or when the
+    # team turns on cycles later.
+    cycle_list_teams: set[str] = set()
+
+    @callback
+    def _async_add_cycle_lists() -> None:
+        new_teams = [
+            team_id
+            for team_id in selected_teams
+            if team_id not in cycle_list_teams
+            and (coordinator.data or {}).get(team_id, {}).get("cycles_enabled")
+        ]
+        if not new_teams:
+            return
+        cycle_list_teams.update(new_teams)
+        async_add_entities(
+            LinearActiveCycleTodoListEntity(
+                coordinator=coordinator,
+                team_id=team_id,
+                team_name=team_map.get(team_id, team_id),
+                entry_id=entry.entry_id,
+            )
+            for team_id in new_teams
+        )
+
+    _async_add_cycle_lists()
+    entry.async_on_unload(coordinator.async_add_listener(_async_add_cycle_lists))
 
 
 class LinearTodoListEntity(

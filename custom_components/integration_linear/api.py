@@ -9,6 +9,7 @@ from typing import Any
 
 import aiohttp
 import async_timeout
+from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import LOGGER
 
@@ -252,17 +253,24 @@ class IntegrationBlueprintApiClient:
         self,
         issue_id: str,
         state_id: str | None = None,
-        description: str | None = None,
-        due_date: str | None = None,
+        description: str | None | UndefinedType = UNDEFINED,
+        due_date: str | None | UndefinedType = UNDEFINED,
+        title: str | None = None,
     ) -> dict[str, Any]:
         """
-        Update an issue's state, description, and/or due date.
+        Update an issue's title, state, description and/or due date.
+
+        Only the fields that are passed are sent to Linear.
 
         Args:
             issue_id: The ID of the issue to update
-            state_id: The new state ID, or None to not update state
-            description: The new description, or None to not update description
-            due_date: The new due date (ISO 8601 format), or None to not update
+            state_id: The new state ID, or None to not update the state
+            description: The new description. None or an empty string clears
+                it; leave it out to not update the description.
+            due_date: The new due date (YYYY-MM-DD). None clears it; leave it
+                out to not update the due date.
+            title: The new title, or None to not update the title. Linear does
+                not accept an empty title.
 
         """
         # Build input object string and variable declarations with only provided fields
@@ -272,26 +280,33 @@ class IntegrationBlueprintApiClient:
             "issueId": issue_id,
         }
 
+        if title:
+            input_parts.append("title: $title")
+            variable_declarations.append("$title: String")
+            variables["title"] = title
+
         if state_id is not None:
             input_parts.append("stateId: $stateId")
             variable_declarations.append("$stateId: String")
             variables["stateId"] = state_id
 
-        # Only include description if it's not None (None means don't update)
-        if description is not None:
+        # Linear clears the description when it receives an empty string
+        if description is not UNDEFINED:
             input_parts.append("description: $description")
             variable_declarations.append("$description: String")
-            variables["description"] = description
+            variables["description"] = description or ""
 
-        # Only include dueDate if it's not None (None means don't update)
-        # Linear expects TimelessDate, not DateTime
-        if due_date is not None:
+        # Linear expects TimelessDate, not DateTime; null clears the due date
+        if due_date is not UNDEFINED:
             input_parts.append("dueDate: $dueDate")
             variable_declarations.append("$dueDate: TimelessDate")
             variables["dueDate"] = due_date
 
         if not input_parts:
-            msg = "At least one of state_id, description, or due_date must be provided"
+            msg = (
+                "At least one of title, state_id, description, or due_date "
+                "must be provided"
+            )
             raise ValueError(msg)
 
         input_str = ",\n                    ".join(input_parts)

@@ -7,6 +7,11 @@ Versions 0.2.0 and 0.3.0 were not released separately. They describe the state o
 
 ## [Unreleased]
 
+### Changed
+
+- The integration no longer depends on the `async_timeout` package, which Home Assistant does not guarantee on Python 3.11 and later; it uses Python's own `asyncio.timeout`.
+- The coordinator receives its config entry explicitly, as Home Assistant requires for its own integrations.
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed

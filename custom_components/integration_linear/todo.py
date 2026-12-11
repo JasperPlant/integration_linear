@@ -21,7 +21,7 @@ from .coordinator import BlueprintDataUpdateCoordinator
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
     from .data import IntegrationBlueprintConfigEntry
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 async def async_setup_entry(
     hass: HomeAssistant,  # noqa: ARG001 Unused function argument: `hass`
     entry: IntegrationBlueprintConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the todo list platform."""
     selected_teams = entry.data.get(CONF_TEAMS, [])

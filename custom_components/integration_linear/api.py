@@ -7,7 +7,6 @@ import socket
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
-import async_timeout
 from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import LOGGER
@@ -840,7 +839,7 @@ class IntegrationBlueprintApiClient:
     ) -> Any:
         """Get information from the API."""
         try:
-            async with async_timeout.timeout(10):
+            async with asyncio.timeout(10):
                 response, result = await self._async_request(method, url, data, headers)
                 LOGGER.debug("Response: %r", result)
 

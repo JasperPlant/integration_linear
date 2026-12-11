@@ -192,6 +192,7 @@ async def async_setup_entry(
     coordinator = BlueprintDataUpdateCoordinator(
         hass=hass,
         logger=LOGGER,
+        config_entry=entry,
         name=DOMAIN,
         update_interval=timedelta(hours=1),
     )
